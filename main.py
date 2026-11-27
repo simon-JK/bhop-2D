@@ -1,0 +1,117 @@
+import pygame
+import ctypes
+ctypes.windll.user32.SetProcessDPIAware()
+
+class Accelerator:
+    def __init__(self):
+        self.ground_accelerate:float = 5.5
+        self.max_velocity_ground:float = 250.0
+        self.friction = 5.2
+
+        self.air_accelerate:float = 12.0
+        self.max_velocity_air:float = 320.0
+
+        self.fixed_delta_time:float = 1./64.0
+
+        self.gravity = 800.0
+        self.jump_impulse = 302.0
+
+
+    # code from: https://steamcommunity.com/sharedfiles/filedetails/?id=2982238486
+    def accelerate(self, accel_dir:pygame.Vector2, prev_velocity:pygame.Vector2, accelerate:float, max_velocity:float) -> pygame.Vector2:
+        proj_vel:float = pygame.math.Vector2.dot(prev_velocity, accel_dir)
+
+        accel_vel:float = accelerate * self.fixed_delta_time
+
+        if (proj_vel + accel_vel > max_velocity):
+            accel_vel = max_velocity - proj_vel
+
+        return prev_velocity + accel_dir * accel_vel
+
+    # code from: https://steamcommunity.com/sharedfiles/filedetails/?id=2982238486
+    def move_ground(self, accel_dir:pygame.Vector2, prev_velocity:pygame.Vector2):
+        speed:float = prev_velocity.magnitude()
+        if speed != 0.0:
+            drop:float = speed * self.friction * self.fixed_delta_time
+            prev_velocity *= max(speed - drop, 0.0)
+
+        return self.accelerate(accel_dir, prev_velocity, self.ground_accelerate, self.max_velocity_ground)
+
+    # code from: https://steamcommunity.com/sharedfiles/filedetails/?id=2982238486
+    def move_air(self, accel_dir:pygame.Vector2, prev_velocity:pygame.Vector2):
+        return self.accelerate(accel_dir, prev_velocity, self.air_accelerate, self.max_velocity_air)
+
+    def get_jump_impulse(self) -> float:
+        return self.jump_impulse
+
+    def apply_half_gravity(self, vel_z:float):
+        return vel_z - 0.5 * self.gravity * self.fixed_delta_time
+
+
+
+
+def start_pygame():
+    pygame.init()
+    screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+    screen.fill((30, 30, 30))
+    clock = pygame.time.Clock()
+
+    print(pygame.display.get_window_size())
+    screen_mid = pygame.math.Vector2(pygame.display.get_window_size())/2
+    translation:list = [screen_mid]
+    accelerator = Accelerator()
+    on_ground = True
+    vel_xy = pygame.math.Vector2(0., 0.)
+    vel_z = 0.0
+    pos_z = 0.0
+
+    running = True
+    while running:
+        accel_dir = pygame.Vector2(0., 0.)
+        dt = clock.tick(64)
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                running = False
+            elif event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE:
+                    running = False
+
+        keys = pygame.key.get_pressed()
+        if keys[pygame.K_w]:
+            accel_dir.x += 1.0
+        if keys[pygame.K_s]:
+            accel_dir.x -= 1.0
+        if keys[pygame.K_d]:
+            accel_dir.y += 1.0
+        if keys[pygame.K_a]:
+            accel_dir.y -= 1.0
+        if keys[pygame.K_SPACE] and on_ground:
+            vel_z = accelerator.get_jump_impulse()
+            on_ground = False
+
+        if accel_dir.magnitude() != 0.0:
+            accel_dir.normalize_ip()
+
+        if on_ground:
+            vel_xy = accelerator.move_ground(accel_dir, vel_xy)
+        else:
+            vel_xy = accelerator.move_air(accel_dir, vel_xy)
+            vel_z = accelerator.apply_half_gravity(vel_z)
+
+
+        translation.append(translation[-1] + vel_xy)
+        pos_z = max(0.0, pos_z + vel_z)
+
+        if not on_ground:
+            vel_z = accelerator.apply_half_gravity(vel_z)
+            if pos_z == 0.0:
+                on_ground = True
+
+        pygame.draw.lines(screen, (0, 200, 255), False, translation, 1)
+
+        pygame.display.flip()
+    pygame.quit()
+
+
+if __name__ == "__main__":
+    start_pygame()
