@@ -16,24 +16,31 @@ class Accelerator:
         self.gravity = 800.0
         self.jump_impulse = 302.0
 
+    def accelerate(
+            self,
+            accel_dir: pygame.Vector2,
+            prev_velocity: pygame.Vector2,
+            accelerate: float,
+            wish_speed: float
+    ) -> pygame.Vector2:
 
-    # code from: https://steamcommunity.com/sharedfiles/filedetails/?id=2982238486
-    def accelerate(self, accel_dir:pygame.Vector2, prev_velocity:pygame.Vector2, accelerate:float, max_velocity:float) -> pygame.Vector2:
-        proj_vel:float = pygame.math.Vector2.dot(prev_velocity, accel_dir)
+        current_speed = prev_velocity.dot(accel_dir)
+        add_speed = wish_speed - current_speed
 
-        accel_vel:float = accelerate * self.fixed_delta_time
+        if add_speed <= 0:
+            return prev_velocity
 
-        if (proj_vel + accel_vel > max_velocity):
-            accel_vel = max_velocity - proj_vel
+        accel_speed = accelerate * self.fixed_delta_time * wish_speed
+        accel_speed = min(accel_speed, add_speed)
 
-        return prev_velocity + accel_dir * accel_vel
+        return prev_velocity + accel_dir * accel_speed
 
     # code from: https://steamcommunity.com/sharedfiles/filedetails/?id=2982238486
     def move_ground(self, accel_dir:pygame.Vector2, prev_velocity:pygame.Vector2):
         speed:float = prev_velocity.magnitude()
         if speed != 0.0:
             drop:float = speed * self.friction * self.fixed_delta_time
-            prev_velocity *= max(speed - drop, 0.0)
+            prev_velocity *= max(speed - drop, 0.0) / speed
 
         return self.accelerate(accel_dir, prev_velocity, self.ground_accelerate, self.max_velocity_ground)
 
@@ -78,13 +85,13 @@ def start_pygame():
 
         keys = pygame.key.get_pressed()
         if keys[pygame.K_w]:
-            accel_dir.x += 1.0
-        if keys[pygame.K_s]:
-            accel_dir.x -= 1.0
-        if keys[pygame.K_d]:
-            accel_dir.y += 1.0
-        if keys[pygame.K_a]:
             accel_dir.y -= 1.0
+        if keys[pygame.K_s]:
+            accel_dir.y += 1.0
+        if keys[pygame.K_d]:
+            accel_dir.x += 1.0
+        if keys[pygame.K_a]:
+            accel_dir.x -= 1.0
         if keys[pygame.K_SPACE] and on_ground:
             vel_z = accelerator.get_jump_impulse()
             on_ground = False
@@ -101,13 +108,16 @@ def start_pygame():
 
         translation.append(translation[-1] + vel_xy)
         pos_z = max(0.0, pos_z + vel_z)
+        print(vel_xy)
 
         if not on_ground:
             vel_z = accelerator.apply_half_gravity(vel_z)
             if pos_z == 0.0:
                 on_ground = True
 
+        screen.fill((30, 30, 30))
         pygame.draw.lines(screen, (0, 200, 255), False, translation, 1)
+        pygame.draw.line(screen, (0, 255, 200), screen_mid, screen_mid+vel_xy, 4)
 
         pygame.display.flip()
     pygame.quit()
