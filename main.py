@@ -64,11 +64,11 @@ def start_pygame():
     clock = pygame.time.Clock()
 
     print(pygame.display.get_window_size())
-    screen_mid = pygame.math.Vector2(pygame.display.get_window_size())/2
-    translation:list = [screen_mid]
+    screen_mid = pygame.Vector2(pygame.display.get_window_size())/2
+    translation:list = [pygame.Vector2(0., 0.)]
     accelerator = Accelerator()
     on_ground = True
-    vel_xy = pygame.math.Vector2(0., 0.)
+    vel_xy = pygame.Vector2(0., 0.)
     vel_z = 0.0
     pos_z = 0.0
 
@@ -93,6 +93,7 @@ def start_pygame():
         if keys[pygame.K_a]:
             accel_dir.x -= 1.0
         if keys[pygame.K_SPACE] and on_ground:
+            translation: list = [pygame.Vector2(0., 0.)]
             vel_z = accelerator.get_jump_impulse()
             on_ground = False
 
@@ -116,8 +117,11 @@ def start_pygame():
                 on_ground = True
 
         screen.fill((30, 30, 30))
-        pygame.draw.lines(screen, (0, 200, 255), False, translation, 1)
-        pygame.draw.line(screen, (0, 255, 200), screen_mid, screen_mid+vel_xy, 4)
+
+        for i, point in enumerate(translation):
+            translation[i] = 0.1 * point + screen_mid
+        pygame.draw.lines(screen, (0, 0, 255), False, translation, 1)
+        pygame.draw.line(screen, (0, 255, 0), screen_mid, screen_mid+vel_xy, 4)
 
         pygame.display.flip()
     pygame.quit()
