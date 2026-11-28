@@ -13,6 +13,7 @@ class Accelerator:
 
         self.air_accelerate:float = 12.0
         self.max_velocity_air:float = 320.0
+        self.air_speed_cap = 30.0
 
         self.fixed_delta_time:float = 1./64.0
 
@@ -24,11 +25,12 @@ class Accelerator:
             accel_dir: pygame.Vector2,
             prev_velocity: pygame.Vector2,
             accelerate: float,
-            wish_speed: float
+            wish_speed: float,
+            wish_speed_cap: float
     ) -> pygame.Vector2:
 
         current_speed = prev_velocity.dot(accel_dir)
-        add_speed = wish_speed - current_speed
+        add_speed = wish_speed_cap - current_speed
 
         if add_speed <= 0:
             return prev_velocity
@@ -45,11 +47,11 @@ class Accelerator:
             drop:float = speed * self.friction * self.fixed_delta_time
             prev_velocity *= max(speed - drop, 0.0) / speed
 
-        return self.accelerate(accel_dir, prev_velocity, self.ground_accelerate, self.max_velocity_ground)
+        return self.accelerate(accel_dir, prev_velocity, self.ground_accelerate, self.max_velocity_ground, self.max_velocity_ground)
 
     # code from: https://steamcommunity.com/sharedfiles/filedetails/?id=2982238486
     def move_air(self, accel_dir:pygame.Vector2, prev_velocity:pygame.Vector2):
-        return self.accelerate(accel_dir, prev_velocity, self.air_accelerate, self.max_velocity_air)
+        return self.accelerate(accel_dir, prev_velocity, self.air_accelerate, self.max_velocity_air, self.air_speed_cap)
 
     def get_jump_impulse(self) -> float:
         return self.jump_impulse
@@ -120,8 +122,8 @@ def draw_strafe_path(screen, screen_mid, translation):
         first_velocity_dir = translation[1]
         degrees = math.degrees(math.atan2(first_velocity_dir.y, first_velocity_dir.x))
         for point in translation:
-            scaled_translation.append(0.02 * point.rotate(270 - degrees) + screen_mid)
-        pygame.draw.lines(screen, (0, 0, 255), False, scaled_translation, 1)
+            scaled_translation.append(0.05 * point.rotate(270 - degrees) + screen_mid)
+        pygame.draw.lines(screen, (200, 0, 255), False, scaled_translation, 2)
 
 
 def start_pygame():
