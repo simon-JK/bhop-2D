@@ -1,5 +1,5 @@
 
-# bhop-2D
+# BHop-2D
 
 I want to implement the Quake air-strafing algorithm to visualize movement in 2D, practise strafing in CS, and get some insight into which movements lead to better strafing.
 
