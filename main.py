@@ -59,6 +59,56 @@ class Accelerator:
     def apply_half_gravity(self, vel_z:float):
         return vel_z - 0.5 * self.gravity * self.fixed_delta_time
 
+    def get_optimal_strafe_direction(self, prev_velocity:pygame.Vector2):
+        speed = prev_velocity.magnitude()
+
+        if speed == 0.0:
+            return None, None
+
+        accel_amount = (
+                self.air_accelerate
+                * self.fixed_delta_time
+                * self.max_velocity_air
+        )
+
+        optimal_dot = max(0.0, self.air_speed_cap - accel_amount)
+
+        if speed <= optimal_dot:
+            angle = 0.0
+        else:
+            angle = math.acos(optimal_dot / speed)
+
+        velocity_dir = prev_velocity.normalize()
+
+        right = velocity_dir.rotate_rad(-angle)
+
+        return right
+
+    def get_perfect_strafe_path(self):
+        vel = pygame.Vector2(self.max_velocity_ground, 0.0)
+        pos = pygame.Vector2(0.0, 0.0)
+
+        path = [pos.copy()]
+
+        vel_z = self.get_jump_impulse()
+        pos_z = 0.0
+
+        while pos_z >= 0.0:
+            accel_dir = self.get_optimal_strafe_direction(vel)
+
+            vel = self.move_air(accel_dir, vel)
+            print(vel.magnitude())
+
+            pos += vel
+
+            vel_z = self.apply_half_gravity(vel_z)
+            pos_z += vel_z
+            vel_z = self.apply_half_gravity(vel_z)
+
+            path.append(pos.copy())
+
+        return path
+
 
 def draw_axis(screen, font, screen_mid, max_velocity,tick_spacing=50, tick_length=10):
     axis_color = (0, 0, 0)
@@ -116,14 +166,14 @@ def draw_velocity(screen, screen_mid, vel_xy:pygame.Vector2):
     pygame.draw.line(screen, (0, 255, 0), screen_mid, end_pos, 4)
 
 
-def draw_strafe_path(screen, screen_mid, translation):
+def draw_strafe_path(screen, screen_mid, translation, color):
     if len(translation) >= 2:
         scaled_translation = []
         first_velocity_dir = translation[1]
         degrees = math.degrees(math.atan2(first_velocity_dir.y, first_velocity_dir.x))
         for point in translation:
             scaled_translation.append(0.05 * point.rotate(270 - degrees) + screen_mid)
-        pygame.draw.lines(screen, (200, 0, 255), False, scaled_translation, 2)
+        pygame.draw.lines(screen, color, False, scaled_translation, 2)
 
 
 def start_pygame():
@@ -150,6 +200,9 @@ def start_pygame():
     pos_z = 0.0
     yaw:float = 270
     max_velocity = 0.0
+
+    perfect_strafe_right = accelerator.get_perfect_strafe_path()
+    perfect_strafe_left = [pygame.Vector2(-1.0 * point.x, point.y) for point in perfect_strafe_right]
 
     running = True
     while running:
@@ -224,7 +277,9 @@ def start_pygame():
 
         screen.fill((30, 30, 30))
 
-        draw_strafe_path(screen, screen_mid, translation)
+        draw_strafe_path(screen, screen_mid, perfect_strafe_left, (255, 255, 0))
+        draw_strafe_path(screen, screen_mid, perfect_strafe_right, (255, 255, 0))
+        draw_strafe_path(screen, screen_mid, translation, (200, 0, 255))
         draw_velocity(screen, screen_mid, vel_xy)
         draw_yaw(screen, forward)
         draw_axis(screen, font, screen_mid, max_velocity)
