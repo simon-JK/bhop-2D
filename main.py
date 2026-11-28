@@ -1,5 +1,6 @@
 import pygame
 import ctypes
+
 ctypes.windll.user32.SetProcessDPIAware()
 
 class Accelerator:
@@ -55,11 +56,42 @@ class Accelerator:
         return vel_z - 0.5 * self.gravity * self.fixed_delta_time
 
 
+def draw_axis(screen, font, screen_mid, tick_spacing=50, tick_length=10):
+    axis_color = (0, 0, 0)
+    max_color = (255, 255, 0)
+
+    # Tick-Markierungen
+    for y in range(int(screen_mid.y) - 350, int(screen_mid.y)+1, tick_spacing):
+        pygame.draw.line(
+            screen,
+            axis_color,
+            (screen_mid.x  - tick_length // 2, y),
+            (screen_mid.x + tick_length // 2, y),
+            2
+        )
+
+        # Beschriftung
+        label = font.render(str(abs(y - screen_mid.y)), True, axis_color)
+        screen.blit(label,  (screen_mid.x - label.get_width() -10, y - label.get_height()//2))
+
+    pygame.draw.line(
+        screen,
+        max_color,
+        (screen_mid.x - tick_length // 2, screen_mid.y - 320),
+        (screen_mid.x + tick_length // 2, screen_mid.y - 320),
+        2
+    )
+
+    # Beschriftung
+    label = font.render(str(abs(320.0)), True, max_color)
+    screen.blit(label, (screen_mid.x - label.get_width() - 10, screen_mid.y - 320 - label.get_height() // 2))
+
 
 
 def start_pygame():
     pygame.init()
     screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+    font = pygame.font.SysFont(None, 20)
     screen.fill((30, 30, 30))
     clock = pygame.time.Clock()
 
@@ -105,23 +137,26 @@ def start_pygame():
         else:
             vel_xy = accelerator.move_air(accel_dir, vel_xy)
             vel_z = accelerator.apply_half_gravity(vel_z)
+            translation.append(translation[-1] + vel_xy)
 
 
-        translation.append(translation[-1] + vel_xy)
         pos_z = max(0.0, pos_z + vel_z)
-        print(vel_xy)
+        # print(vel_xy)
 
         if not on_ground:
             vel_z = accelerator.apply_half_gravity(vel_z)
             if pos_z == 0.0:
                 on_ground = True
 
-        screen.fill((30, 30, 30))
 
-        for i, point in enumerate(translation):
-            translation[i] = 0.1 * point + screen_mid
-        pygame.draw.lines(screen, (0, 0, 255), False, translation, 1)
+        screen.fill((30, 30, 30))
+        if len(translation) >= 2:
+            scaled_translation = []
+            for point in translation:
+                scaled_translation.append(0.02 * point + screen_mid)
+            pygame.draw.lines(screen, (0, 0, 255), False, scaled_translation, 1)
         pygame.draw.line(screen, (0, 255, 0), screen_mid, screen_mid+vel_xy, 4)
+        draw_axis(screen, font, screen_mid)
 
         pygame.display.flip()
     pygame.quit()
