@@ -7,6 +7,7 @@ ctypes.windll.user32.SetProcessDPIAware()
 
 class Accelerator:
     def __init__(self):
+        # this should be close to the CS2 parameters
         self.ground_accelerate:float = 5.5
         self.max_velocity_ground:float = 250.0
         self.friction = 5.2
@@ -115,7 +116,7 @@ def draw_axis(screen, font, screen_mid, max_velocity,tick_spacing=50, tick_lengt
     max_color = (255, 255, 0)
     best_color = (255, 0, 0)
 
-    # Tick-Markierungen
+    # Ticks
     for y in range(int(screen_mid.y) - 350, int(screen_mid.y)+1, tick_spacing):
         pygame.draw.line(
             screen,
@@ -125,7 +126,7 @@ def draw_axis(screen, font, screen_mid, max_velocity,tick_spacing=50, tick_lengt
             2
         )
 
-        # Beschriftung
+
         label = font.render(str(abs(y - screen_mid.y)), True, axis_color)
         screen.blit(label,  (screen_mid.x - label.get_width() -10, y - label.get_height()//2))
 
@@ -137,7 +138,6 @@ def draw_axis(screen, font, screen_mid, max_velocity,tick_spacing=50, tick_lengt
         (screen_mid.x + tick_length // 2, screen_mid.y - 320),
         2
     )
-    # Beschriftung
     label = font.render(str(abs(320.0)), True, max_color)
     screen.blit(label, (screen_mid.x - label.get_width() - 10, screen_mid.y - 320 - label.get_height() // 2))
 
@@ -149,7 +149,6 @@ def draw_axis(screen, font, screen_mid, max_velocity,tick_spacing=50, tick_lengt
         (screen_mid.x + tick_length // 2, screen_mid.y - max_velocity),
         2
     )
-    # Beschriftung
     label = font.render(str(abs(round(max_velocity, 1))), True, best_color)
     screen.blit(label, (screen_mid.x + 10, screen_mid.y - max_velocity - label.get_height() // 2))
 
@@ -183,7 +182,7 @@ def start_pygame():
 
     pygame.mouse.set_visible(False)
     pygame.event.set_grab(True)
-    pygame.mouse.get_rel()  # initialen Maus-Delta verwerfen
+    pygame.mouse.get_rel()
 
     font = pygame.font.SysFont(None, 20)
     screen.fill((30, 30, 30))
