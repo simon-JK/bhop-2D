@@ -4,3 +4,5 @@ I want to implement the Quake Air Strafing Algorithm to visualize the movement i
 
 sources:
 https://steamcommunity.com/sharedfiles/filedetails/?id=2982238486
+https://www.youtube.com/watch?v=v3zT3Z5apaM
+https://github.com/id-Software/Quake/blob/master/WinQuake/sv_user.c#L190

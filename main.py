@@ -1,3 +1,5 @@
+import math
+
 import pygame
 import ctypes
 
@@ -56,9 +58,10 @@ class Accelerator:
         return vel_z - 0.5 * self.gravity * self.fixed_delta_time
 
 
-def draw_axis(screen, font, screen_mid, tick_spacing=50, tick_length=10):
+def draw_axis(screen, font, screen_mid, max_velocity,tick_spacing=50, tick_length=10):
     axis_color = (0, 0, 0)
     max_color = (255, 255, 0)
+    best_color = (255, 0, 0)
 
     # Tick-Markierungen
     for y in range(int(screen_mid.y) - 350, int(screen_mid.y)+1, tick_spacing):
@@ -74,6 +77,7 @@ def draw_axis(screen, font, screen_mid, tick_spacing=50, tick_length=10):
         label = font.render(str(abs(y - screen_mid.y)), True, axis_color)
         screen.blit(label,  (screen_mid.x - label.get_width() -10, y - label.get_height()//2))
 
+    # draw tick for max_air_velocity 320.0
     pygame.draw.line(
         screen,
         max_color,
@@ -81,16 +85,54 @@ def draw_axis(screen, font, screen_mid, tick_spacing=50, tick_length=10):
         (screen_mid.x + tick_length // 2, screen_mid.y - 320),
         2
     )
-
     # Beschriftung
     label = font.render(str(abs(320.0)), True, max_color)
     screen.blit(label, (screen_mid.x - label.get_width() - 10, screen_mid.y - 320 - label.get_height() // 2))
 
+    # draw dynamic max reached velocity since the last jump
+    pygame.draw.line(
+        screen,
+        best_color,
+        (screen_mid.x - tick_length // 2, screen_mid.y - max_velocity),
+        (screen_mid.x + tick_length // 2, screen_mid.y - max_velocity),
+        2
+    )
+    # Beschriftung
+    label = font.render(str(abs(round(max_velocity, 1))), True, best_color)
+    screen.blit(label, (screen_mid.x + 10, screen_mid.y - max_velocity - label.get_height() // 2))
+
+
+def draw_yaw(screen, forward:pygame.Vector2):
+    center = pygame.Vector2(100.0, 100.0)
+    forward_scaled = 50 * forward + center
+    pygame.draw.line(screen, (0, 0, 0), center, forward_scaled, width=2)
+    pygame.draw.circle(screen, (0, 0, 0), center, 60, width = 2)
+
+def draw_velocity(screen, screen_mid, vel_xy:pygame.Vector2):
+    speed = vel_xy.magnitude()
+    end_pos = pygame.Vector2(screen_mid.x, screen_mid.y - speed)
+    pygame.draw.line(screen, (0, 255, 0), screen_mid, end_pos, 4)
+
+
+def draw_strafe_path(screen, screen_mid, translation):
+    if len(translation) >= 2:
+        scaled_translation = []
+        first_velocity_dir = translation[1]
+        degrees = math.degrees(math.atan2(first_velocity_dir.y, first_velocity_dir.x))
+        for point in translation:
+            scaled_translation.append(0.02 * point.rotate(270 - degrees) + screen_mid)
+        pygame.draw.lines(screen, (0, 0, 255), False, scaled_translation, 1)
 
 
 def start_pygame():
     pygame.init()
+
     screen = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)
+
+    pygame.mouse.set_visible(False)
+    pygame.event.set_grab(True)
+    pygame.mouse.get_rel()  # initialen Maus-Delta verwerfen
+
     font = pygame.font.SysFont(None, 20)
     screen.fill((30, 30, 30))
     clock = pygame.time.Clock()
@@ -100,13 +142,15 @@ def start_pygame():
     translation:list = [pygame.Vector2(0., 0.)]
     accelerator = Accelerator()
     on_ground = True
+    jump_key_released = True
     vel_xy = pygame.Vector2(0., 0.)
     vel_z = 0.0
     pos_z = 0.0
+    yaw:float = 270
+    max_velocity = 0.0
 
     running = True
     while running:
-        accel_dir = pygame.Vector2(0., 0.)
         dt = clock.tick(64)
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
@@ -114,20 +158,47 @@ def start_pygame():
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
+            elif event.type == pygame.KEYUP:
+                if event.key == pygame.K_SPACE:
+                    jump_key_released = True
+
+
+        mouse_dx, mouse_dy = pygame.mouse.get_rel()
+        K = 0.022  # could be the calculation factor
+        mouse_sensitivity = 1.30  # my ingame cs sens
+        yaw += mouse_dx * mouse_sensitivity * K
+        yaw_rad = math.radians(yaw)
+
+        forward = pygame.Vector2(
+            math.cos(yaw_rad),
+            math.sin(yaw_rad)
+        )
+
+        right = pygame.Vector2(
+            -math.sin(yaw_rad),
+            math.cos(yaw_rad)
+        )
+
+        forwardmove = 0.0
+        sidemove = 0.0
 
         keys = pygame.key.get_pressed()
         if keys[pygame.K_w]:
-            accel_dir.y -= 1.0
+            forwardmove += 1.0
         if keys[pygame.K_s]:
-            accel_dir.y += 1.0
+            forwardmove -= 1.0
         if keys[pygame.K_d]:
-            accel_dir.x += 1.0
+            sidemove += 1.0
         if keys[pygame.K_a]:
-            accel_dir.x -= 1.0
-        if keys[pygame.K_SPACE] and on_ground:
+            sidemove -= 1.0
+        if keys[pygame.K_SPACE] and on_ground and jump_key_released:
             translation: list = [pygame.Vector2(0., 0.)]
             vel_z = accelerator.get_jump_impulse()
             on_ground = False
+            jump_key_released = False
+            max_velocity = 0.0
+
+        accel_dir = forward * forwardmove + right * sidemove
 
         if accel_dir.magnitude() != 0.0:
             accel_dir.normalize_ip()
@@ -139,7 +210,7 @@ def start_pygame():
             vel_z = accelerator.apply_half_gravity(vel_z)
             translation.append(translation[-1] + vel_xy)
 
-
+        max_velocity = max(max_velocity, vel_xy.magnitude())
         pos_z = max(0.0, pos_z + vel_z)
         # print(vel_xy)
 
@@ -150,13 +221,11 @@ def start_pygame():
 
 
         screen.fill((30, 30, 30))
-        if len(translation) >= 2:
-            scaled_translation = []
-            for point in translation:
-                scaled_translation.append(0.02 * point + screen_mid)
-            pygame.draw.lines(screen, (0, 0, 255), False, scaled_translation, 1)
-        pygame.draw.line(screen, (0, 255, 0), screen_mid, screen_mid+vel_xy, 4)
-        draw_axis(screen, font, screen_mid)
+
+        draw_strafe_path(screen, screen_mid, translation)
+        draw_velocity(screen, screen_mid, vel_xy)
+        draw_yaw(screen, forward)
+        draw_axis(screen, font, screen_mid, max_velocity)
 
         pygame.display.flip()
     pygame.quit()
